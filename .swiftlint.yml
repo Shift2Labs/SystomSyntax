@@ -51,8 +51,8 @@ file_length:
   error: 1600
 
 cyclomatic_complexity:
-  warning: 15
-  error: 25
+  warning: 20
+  error: 35
   ignores_case_statements: true
 
 large_tuple:

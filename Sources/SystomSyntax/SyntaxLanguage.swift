@@ -149,17 +149,23 @@ public enum SyntaxLanguage: String, CaseIterable, Identifiable, Hashable, Codabl
             return .shell
         }
 
-        if looksLikeJSON(trimmed) { return .json }
-        if looksLikeXML(trimmed) { return .xml }
-        if looksLikeSQL(trimmed) { return .sql }
-        if looksLikeTOML(trimmed) { return .toml }
-        if looksLikeDockerfile(trimmed) { return .dockerfile }
-        if looksLikeHCL(trimmed) { return .hcl }
-        if looksLikeYAML(trimmed) { return .yaml }
-        if looksLikeMarkdown(trimmed) { return .markdown }
-        if looksLikeCSS(trimmed) { return .css }
-        if looksLikeINI(trimmed) { return .ini }
-
+        let detectors: [(String) -> SyntaxLanguage?] = [
+            { looksLikeJSON($0) ? .json : nil },
+            { looksLikeXML($0) ? .xml : nil },
+            { looksLikeSQL($0) ? .sql : nil },
+            { looksLikeTOML($0) ? .toml : nil },
+            { looksLikeDockerfile($0) ? .dockerfile : nil },
+            { looksLikeHCL($0) ? .hcl : nil },
+            { looksLikeYAML($0) ? .yaml : nil },
+            { looksLikeMarkdown($0) ? .markdown : nil },
+            { looksLikeCSS($0) ? .css : nil },
+            { looksLikeINI($0) ? .ini : nil }
+        ]
+        for detector in detectors {
+            if let language = detector(trimmed) {
+                return language
+            }
+        }
         return nil
     }
 
