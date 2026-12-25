@@ -87,29 +87,40 @@ public enum SyntaxTokenizer {
     }
 
     private static func tokenizeShellOneLiner(_ text: String, oneLiner: ShellOneLiner) -> [SyntaxToken] {
-        var tokens = tokenizeCore(text, language: .shell)
-
-        // Re-tokenize embedded body and offset into the outer string.
-        let embedded = tokenizeCore(oneLiner.body, language: oneLiner.embeddedLanguage)
-        let offset = oneLiner.bodyRange.location
+        let ns = text as NSString
+        let length = ns.length
+        let bodyStart = oneLiner.bodyRange.location
         let bodyEnd = NSMaxRange(oneLiner.bodyRange)
 
-        // Drop shell tokens that fall entirely inside the embedded body.
+        // Surrounding quotes sit immediately outside `bodyRange`.
+        let quoteOpen = bodyStart > 0 ? bodyStart - 1 : bodyStart
+        let quoteCloseExclusive = bodyEnd < length ? bodyEnd + 1 : bodyEnd
+
+        var tokens = tokenizeCore(text, language: .shell)
+
+        // Drop shell tokens overlapping the quoted region (outer string would hide the body).
         tokens.removeAll { token in
             let start = token.range.location
             let end = NSMaxRange(token.range)
-            return start >= offset && end <= bodyEnd
+            return end > quoteOpen && start < quoteCloseExclusive
         }
 
+        if quoteOpen < bodyStart {
+            tokens.append(SyntaxToken(kind: .string, range: NSRange(location: quoteOpen, length: 1)))
+        }
+        if quoteCloseExclusive > bodyEnd {
+            tokens.append(SyntaxToken(kind: .string, range: NSRange(location: bodyEnd, length: 1)))
+        }
+
+        let embedded = tokenizeCore(oneLiner.body, language: oneLiner.embeddedLanguage)
         for token in embedded {
-            let shifted = NSRange(location: token.range.location + offset, length: token.range.length)
-            guard shifted.location >= 0,
-                  NSMaxRange(shifted) <= (text as NSString).length else { continue }
+            let shifted = NSRange(location: token.range.location + bodyStart, length: token.range.length)
+            guard shifted.location >= 0, NSMaxRange(shifted) <= length else { continue }
             tokens.append(SyntaxToken(kind: token.kind, range: shifted))
         }
 
         tokens.sort { $0.range.location < $1.range.location }
-        return mergeNonOverlapping(tokens, length: (text as NSString).length)
+        return mergeNonOverlapping(tokens, length: length)
     }
 
     // MARK: - Collectors

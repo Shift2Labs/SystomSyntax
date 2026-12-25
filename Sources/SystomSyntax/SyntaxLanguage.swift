@@ -261,10 +261,12 @@ public enum SyntaxLanguage: String, CaseIterable, Identifiable, Hashable, Codabl
     }
 
     private static func looksLikeHCL(_ text: String) -> Bool {
-        text.range(
-            of: #"^\s*(resource|provider|variable|output|module|data|locals|terraform)\s+\""#,
-            options: [.regularExpression, .anchorsMatchLines]
-        ) != nil
+        let pattern = #"^\s*(resource|provider|variable|output|module|data|locals|terraform)\s+\""#
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.anchorsMatchLines]) else {
+            return false
+        }
+        let range = NSRange(location: 0, length: (text as NSString).length)
+        return regex.firstMatch(in: text, options: [], range: range) != nil
     }
 
     private static func looksLikeMarkdown(_ text: String) -> Bool {

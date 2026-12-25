@@ -134,12 +134,11 @@ extension LanguageDefinition {
         ],
         numberPattern: commonNumber,
         extraPatterns: [
-            .init(pattern: #"\bnull\b|\b~\b"#, kind: .boolean, options: []),
-            .init(pattern: #"&[\w-]+|\*[\w-]+"#, kind: .variable, options: [])
+            .init(pattern: #"\bnull\b|\b~\b"#, kind: .boolean, options: [])
         ],
         propertyPattern: #"^\s*[\w.-]+\s*(?=:)"#,
         tagPattern: nil,
-        variablePattern: nil,
+        variablePattern: #"[&*][\w-]+"#,
         operatorPattern: #"[|>-]"#,
         punctuationPattern: #"[:\[\]{},]"#
     )
@@ -421,13 +420,14 @@ extension LanguageDefinition {
         stringRules: [
             .init(open: "\"", close: "\"", escape: true, multiline: false),
             .init(open: "r#\"", close: "\"#", escape: false, multiline: true),
-            .init(open: "r\"", close: "\"", escape: false, multiline: true),
-            .init(open: "'", close: "'", escape: true, multiline: false)
+            .init(open: "r\"", close: "\"", escape: false, multiline: true)
+            // Note: skip `'` string/char rules so lifetimes like `'a` are not swallowed.
         ],
         numberPattern: commonNumber,
         extraPatterns: [
             .init(pattern: #"\b[\w]+!"#, kind: .variable, options: []),
-            .init(pattern: #"'[A-Za-z_][\w]*\b"#, kind: .variable, options: [])
+            .init(pattern: #"'[A-Za-z_][\w]*\b"#, kind: .variable, options: []),
+            .init(pattern: #"'.'"#, kind: .string, options: []) // char literals
         ],
         propertyPattern: nil,
         tagPattern: nil,

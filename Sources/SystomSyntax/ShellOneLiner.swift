@@ -149,7 +149,7 @@ public struct ShellOneLiner: Equatable, Sendable {
 
     private static func matchInterpreter(_ ns: NSString, from index: Int) -> (String, Int)? {
         // Allow path-qualified interpreters: /usr/bin/node, ./node
-        var start = index
+        let start = index
         var i = index
         let length = ns.length
         while i < length {

@@ -19,7 +19,11 @@ final class ShellOneLinerTests: XCTestCase {
     }
 
     func testExactSnippetFromSpec() {
-        let text = #"node -e 'let s="";process.stdin.setEncoding("utf8");process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>console.log(JSON.stringify(JSON.parse(s),null,2)))'"#
+        let text = "node -e '"
+            + #"let s="";process.stdin.setEncoding("utf8");"#
+            + #"process.stdin.on("data",d=>s+=d);"#
+            + #"process.stdin.on("end",()=>console.log(JSON.stringify(JSON.parse(s),null,2)))"#
+            + "'"
         let parsed = ShellOneLiner.parse(text)
         XCTAssertNotNil(parsed)
         XCTAssertEqual(parsed?.embeddedLanguage, .javascript)
