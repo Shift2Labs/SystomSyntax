@@ -81,6 +81,11 @@ public enum SyntaxTokenizer {
             refinePropertyStrings(ns: ns, tokens: &tokens)
         }
 
+        // Shell: surface `$VAR` interpolations inside double-quoted strings.
+        if language == .shell {
+            refineShellStringVariables(ns: ns, tokens: &tokens)
+        }
+
         tokens.sort { $0.range.location < $1.range.location ||
             ($0.range.location == $1.range.location && $0.range.length > $1.range.length) }
         return mergeNonOverlapping(tokens, length: full.length)
@@ -365,6 +370,95 @@ public enum SyntaxTokenizer {
                 break
             }
         }
+    }
+
+    /// Split double-quoted shell strings so `$VAR` / `${VAR}` become `.variable` spans.
+    private static func refineShellStringVariables(ns: NSString, tokens: inout [SyntaxToken]) {
+        var additions: [SyntaxToken] = []
+        var replacements: [(Int, [SyntaxToken])] = []
+
+        for (index, token) in tokens.enumerated() {
+            guard token.kind == .string, token.range.length >= 2 else { continue }
+            let start = token.range.location
+            let end = NSMaxRange(token.range)
+            guard ns.character(at: start) == 0x22 else { continue } // "
+
+            var pieces: [SyntaxToken] = []
+            var cursor = start
+            var i = start + 1
+            while i < end - 1 {
+                if ns.character(at: i) == 0x5C { // backslash escape
+                    i += 2
+                    continue
+                }
+                guard ns.character(at: i) == 0x24 else { // $
+                    i += 1
+                    continue
+                }
+                if let varRange = matchShellVariable(ns, from: i, until: end - 1) {
+                    if varRange.location > cursor {
+                        pieces.append(
+                            SyntaxToken(
+                                kind: .string,
+                                range: NSRange(location: cursor, length: varRange.location - cursor)
+                            )
+                        )
+                    }
+                    pieces.append(SyntaxToken(kind: .variable, range: varRange))
+                    cursor = NSMaxRange(varRange)
+                    i = cursor
+                    continue
+                }
+                i += 1
+            }
+            if pieces.isEmpty { continue }
+            if cursor < end {
+                pieces.append(SyntaxToken(kind: .string, range: NSRange(location: cursor, length: end - cursor)))
+            }
+            replacements.append((index, pieces))
+            additions.append(contentsOf: pieces)
+        }
+
+        guard !replacements.isEmpty else { return }
+        // Remove original string tokens (highest index first) and append splits.
+        for (index, _) in replacements.sorted(by: { $0.0 > $1.0 }) {
+            tokens.remove(at: index)
+        }
+        tokens.append(contentsOf: additions)
+    }
+
+    private static func matchShellVariable(_ ns: NSString, from index: Int, until limit: Int) -> NSRange? {
+        guard index < limit, ns.character(at: index) == 0x24 else { return nil }
+        var i = index + 1
+        guard i < limit else { return nil }
+        let next = ns.character(at: i)
+        if next == 0x7B { // {
+            i += 1
+            let nameStart = i
+            while i < limit {
+                let ch = ns.character(at: i)
+                if ch == 0x7D { // }
+                    guard i > nameStart else { return nil }
+                    return NSRange(location: index, length: (i + 1) - index)
+                }
+                if !isIdentContinue(ch) { return nil }
+                i += 1
+            }
+            return nil
+        }
+        if isIdentStart(next) {
+            i += 1
+            while i < limit, isIdentContinue(ns.character(at: i)) {
+                i += 1
+            }
+            return NSRange(location: index, length: i - index)
+        }
+        // Specials: $1, $?, $#, $@, $*, $$, $!
+        if (next >= 0x30 && next <= 0x39) || next == 0x3F || next == 0x23
+            || next == 0x40 || next == 0x2A || next == 0x24 || next == 0x21 {
+            return NSRange(location: index, length: 2)
+        }
+        return nil
     }
 
     // MARK: - Merge / helpers

@@ -104,11 +104,20 @@ final class TokenizerTests: XCTestCase {
     }
 
     func testShellTokens() {
-        let text = #"echo "$HOME" # path; ls --all -la"#
+        // Keep flags/vars outside the `#` comment and prefer unquoted `$HOME`
+        // so variable/property tokens are not swallowed by string/comment spans.
+        let text = #"echo $HOME; ls --all -la  # done"#
+        let tokens = SyntaxTokenizer.tokenize(text, language: .shell)
+        XCTAssertTrue(tokens.contains(where: { $0.kind == .variable }), "expected $HOME variable")
+        XCTAssertTrue(tokens.contains(where: { $0.kind == .comment }), "expected # comment")
+        XCTAssertTrue(tokens.contains(where: { $0.kind == .property }), "expected --all/-la flags")
+    }
+
+    func testShellVariablesInsideDoubleQuotes() {
+        let text = #"echo "$HOME/bin""#
         let tokens = SyntaxTokenizer.tokenize(text, language: .shell)
         XCTAssertTrue(tokens.contains(where: { $0.kind == .variable }))
-        XCTAssertTrue(tokens.contains(where: { $0.kind == .comment }))
-        XCTAssertTrue(tokens.contains(where: { $0.kind == .property })) // flags
+        XCTAssertTrue(tokens.contains(where: { $0.kind == .string }))
     }
 
     func testSQLCaseInsensitiveKeywords() {
