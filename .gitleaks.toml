@@ -1,0 +1,6 @@
+# Gitleaks overrides. Extends the default rule set.
+
+title = "SystomSyntax gitleaks"
+
+[extend]
+useDefault = true
