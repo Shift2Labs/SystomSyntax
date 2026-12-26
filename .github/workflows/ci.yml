@@ -71,3 +71,11 @@ jobs:
             ghcr.io/gitleaks/gitleaks:v8.30.1 \
             detect --source=/repo --config=/repo/.gitleaks.toml \
             --redact --verbose --exit-code 1
+
+  sbom:
+    uses: Shift2Labs/.github/.github/workflows/sbom-swift.yml@main
+    with:
+      app_name: SystomSyntax
+      license_id: LicenseRef-Proprietary
+    permissions:
+      contents: read
